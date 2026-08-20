@@ -1,0 +1,90 @@
+module memory_controller_fifo #(
+    parameter DATA_WIDTH = 8,
+    parameter FIFO_DEPTH = 16,
+    parameter MEM_DEPTH  = 256
+)(
+    input wire clk,
+    input wire reset,
+
+    // FIFO input
+    input wire wr_en,
+    input wire [DATA_WIDTH-1:0] data_in,
+
+    // Memory write control
+    input wire mem_write,
+    input wire [$clog2(MEM_DEPTH)-1:0] mem_addr,
+
+    // Outputs
+    output reg full,
+    output reg empty,
+    output reg [DATA_WIDTH-1:0] data_out
+);
+
+    // FIFO memory
+    reg [DATA_WIDTH-1:0] fifo_mem [0:FIFO_DEPTH-1];
+
+    // Main memory
+    reg [DATA_WIDTH-1:0] memory [0:MEM_DEPTH-1];
+
+    // FIFO pointers
+    reg [$clog2(FIFO_DEPTH):0] wr_ptr;
+    reg [$clog2(FIFO_DEPTH):0] rd_ptr;
+
+    reg [$clog2(FIFO_DEPTH+1)-1:0] count;
+
+    reg [DATA_WIDTH-1:0] fifo_data;
+
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            wr_ptr   <= 0;
+            rd_ptr   <= 0;
+            count    <= 0;
+            full     <= 1'b0;
+            empty    <= 1'b1;
+            data_out <= 0;
+            fifo_data <= 0;
+        end
+        else begin
+
+            // FIFO Write Operation
+            if (wr_en && !full) begin
+                fifo_mem[wr_ptr[$clog2(FIFO_DEPTH)-1:0]]
+                    <= data_in;
+
+                wr_ptr <= wr_ptr + 1'b1;
+                count <= count + 1'b1;
+            end
+
+            // Memory Controller:
+            // Read data from FIFO and write into memory
+            if (mem_write && !empty) begin
+
+                fifo_data =
+                    fifo_mem[rd_ptr[$clog2(FIFO_DEPTH)-1:0]];
+
+                memory[mem_addr] <= fifo_data;
+
+                data_out <= fifo_data;
+
+                rd_ptr <= rd_ptr + 1'b1;
+                count <= count - 1'b1;
+            end
+
+            // FIFO status
+            if (count == FIFO_DEPTH) begin
+                full  <= 1'b1;
+                empty <= 1'b0;
+            end
+            else if (count == 0) begin
+                full  <= 1'b0;
+                empty <= 1'b1;
+            end
+            else begin
+                full  <= 1'b0;
+                empty <= 1'b0;
+            end
+
+        end
+    end
+
+endmodule

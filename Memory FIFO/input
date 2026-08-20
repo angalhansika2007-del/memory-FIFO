@@ -1,0 +1,7 @@
+Input Data:
+
+10 → 20 → 30 → 40
+
+FIFO:
+
+FRONT → 10 → 20 → 30 → 40 ← REAR
